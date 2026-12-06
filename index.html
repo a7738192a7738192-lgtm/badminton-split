@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>羽球社分帳</title>
+<style>
+  :root {
+    --bg: #f6f7f4; --card: #ffffff; --ink: #1d2320; --muted: #66706b;
+    --line: #dde2dc; --accent: #2f7a55; --accent-soft: #e5f1ea; --new: #b5651d; --new-soft: #fbefe3;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 16px/1.5 -apple-system, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif; }
+  main { max-width: 680px; margin: 0 auto; padding: 24px 16px 64px; }
+  h1 { font-size: 24px; margin: 0 0 4px; }
+  .sub { color: var(--muted); margin: 0 0 20px; font-size: 14px; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+  h2 { font-size: 17px; margin: 0 0 12px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
+  label.field { display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: var(--muted); }
+  input[type=number], input[type=text], input[type=date] {
+    font: inherit; color: var(--ink); padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff; width: 100%; }
+  input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+  button { font: inherit; border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 8px 14px; cursor: pointer;
+    white-space: nowrap; flex-shrink: 0; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.link { border: none; background: none; color: var(--muted); padding: 4px 6px; }
+  button.link:hover { color: #b3261e; }
+  .row { display: flex; gap: 8px; align-items: center; }
+  .members { list-style: none; margin: 12px 0 0; padding: 0; }
+  .members li { display: grid; grid-template-columns: 1fr auto auto auto; gap: 10px; align-items: center;
+    padding: 8px 0; border-top: 1px solid var(--line); }
+  .members li:first-child { border-top: none; }
+  .chk { display: flex; align-items: center; gap: 4px; font-size: 14px; color: var(--muted); white-space: nowrap; }
+  .empty { color: var(--muted); font-size: 14px; margin: 8px 0 0; }
+  table { width: 100%; border-collapse: collapse; }
+  td, th { padding: 8px 4px; border-top: 1px solid var(--line); text-align: left; }
+  th { font-size: 13px; color: var(--muted); font-weight: normal; border-top: none; }
+  td.amt { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; font-size: 18px; }
+  .tag { font-size: 12px; padding: 1px 8px; border-radius: 999px; background: var(--new-soft); color: var(--new); margin-left: 6px; }
+  .summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin-bottom: 12px; }
+  .stat { background: var(--accent-soft); border-radius: 8px; padding: 10px; }
+  .stat b { display: block; font-size: 20px; font-variant-numeric: tabular-nums; }
+  .stat span { font-size: 13px; color: var(--muted); }
+  .note { font-size: 13px; color: var(--muted); margin: 10px 0 0; }
+  .warn { color: #b3261e; }
+  details summary { cursor: pointer; color: var(--muted); font-size: 14px; }
+  .history li { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0; border-top: 1px solid var(--line); font-size: 14px; }
+  .history { list-style: none; padding: 0; margin: 8px 0 0; }
+</style>
+</head>
+<body>
+<main>
+  <h1>羽球社分帳</h1>
+  <p class="sub">填這週的總數、勾出席的人，就能看每個人要付多少。資料只存在這台電腦的瀏覽器裡。</p>
+
+  <section>
+    <h2>1. 這週的總數</h2>
+    <div class="grid">
+      <label class="field">日期<input type="date" id="date"></label>
+      <label class="field">場地費總額（元）<input type="number" id="court" min="0" step="1" inputmode="numeric"></label>
+      <label class="field">用了幾顆球<input type="number" id="balls" min="0" step="1" inputmode="numeric"></label>
+      <label class="field">一顆球多少元<input type="number" id="ballPrice" min="0" step="1" inputmode="numeric"></label>
+      <label class="field">新人付幾成（%）<input type="number" id="newRate" min="0" max="100" step="5" inputmode="numeric"></label>
+    </div>
+  </section>
+
+  <section>
+    <h2>2. 誰有來</h2>
+    <div class="row">
+      <input type="text" id="newName" placeholder="輸入名字，加入名單">
+      <button id="addBtn">加入</button>
+    </div>
+    <ul class="members" id="members"></ul>
+    <p class="empty" id="noMembers">名單是空的，先加入社員的名字。</p>
+  </section>
+
+  <section>
+    <h2>3. 每個人要付多少</h2>
+    <div id="result"></div>
+    <div class="row" style="margin-top:12px">
+      <button class="primary" id="saveBtn">存下這週</button>
+    </div>
+  </section>
+
+  <section>
+    <details>
+      <summary>已存的週次</summary>
+      <ul class="history" id="history"></ul>
+    </details>
+    <details style="margin-top:8px">
+      <summary>怎麼算的</summary>
+      <p class="note">
+        總費用 = 場地費 + 球數 × 單價。<br>
+        先把總費用除以出席人數，得到一般分攤額。新人付一般分攤額的「新人付幾成」，少收的部分由出席的社員平均補上。<br>
+        金額都取整數：新人四捨五入，社員無條件進位，所以收到的錢可能比總費用多幾元。<br>
+        如果出席的全是新人，就沒有人能補差額，新人照一般分攤額付。
+      </p>
+    </details>
+  </section>
+</main>
+
+<script>
+const KEY = 'badminton-split-v1';
+const $ = id => document.getElementById(id);
+
+function load() {
+  try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; }
+}
+const state = Object.assign({
+  members: [],            // [{name, present, isNew}]
+  court: '', balls: '', ballPrice: '', newRate: 50,
+  date: new Date().toISOString().slice(0, 10),
+  history: []
+}, load());
+
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(state)); }
+  catch { console.warn('這個瀏覽器不能存資料，關掉頁面後內容會消失。'); }
+}
+const num = v => { const n = parseFloat(v); return isFinite(n) && n > 0 ? n : 0; };
+const money = n => n.toLocaleString('zh-TW');
+
+// 計算規則：總費用由出席者平分；新人付一般分攤額的指定比例，差額由出席社員平均分攤。
+function calculate({ court, balls, ballPrice, newRate, attendees }) {
+  const total = num(court) + num(balls) * num(ballPrice);
+  const newcomers = attendees.filter(a => a.isNew);
+  const regulars = attendees.filter(a => !a.isNew);
+  const count = attendees.length;
+  if (count === 0) return { total, rows: [], collected: 0 };
+
+  const share = total / count;
+  let newPay, regPay;
+  if (regulars.length === 0) {
+    newPay = Math.ceil(share);
+    regPay = 0;
+  } else {
+    const rate = Math.min(Math.max(num(newRate), 0), 100) / 100;
+    newPay = Math.round(share * rate);
+    regPay = Math.ceil((total - newPay * newcomers.length) / regulars.length);
+  }
+  const rows = attendees.map(a => ({ name: a.name, isNew: a.isNew, pay: a.isNew ? newPay : regPay }));
+  const collected = rows.reduce((s, r) => s + r.pay, 0);
+  return { total, rows, collected, allNew: regulars.length === 0 && newcomers.length > 0 };
+}
+
+function renderMembers() {
+  const ul = $('members');
+  ul.innerHTML = '';
+  $('noMembers').hidden = state.members.length > 0;
+  state.members.forEach((m, i) => {
+    const li = document.createElement('li');
+    const name = document.createElement('span');
+    name.textContent = m.name;
+    const present = document.createElement('label');
+    present.className = 'chk';
+    present.innerHTML = '<input type="checkbox"> 有來';
+    const pBox = present.querySelector('input');
+    pBox.checked = !!m.present;
+    pBox.onchange = () => { m.present = pBox.checked; if (!m.present) m.isNew = false; update(); };
+    const isNew = document.createElement('label');
+    isNew.className = 'chk';
+    isNew.innerHTML = '<input type="checkbox"> 新人';
+    const nBox = isNew.querySelector('input');
+    nBox.checked = !!m.isNew;
+    nBox.onchange = () => { m.isNew = nBox.checked; if (m.isNew) m.present = true; update(); };
+    const del = document.createElement('button');
+    del.className = 'link';
+    del.textContent = '移除';
+    del.onclick = () => { if (confirm(`把「${m.name}」從名單移除？`)) { state.members.splice(i, 1); update(); } };
+    li.append(name, present, isNew, del);
+    ul.append(li);
+  });
+}
+
+function currentResult() {
+  return calculate({
+    court: state.court, balls: state.balls, ballPrice: state.ballPrice, newRate: state.newRate,
+    attendees: state.members.filter(m => m.present)
+  });
+}
+
+function renderResult() {
+  const r = currentResult();
+  const box = $('result');
+  if (r.rows.length === 0) {
+    box.innerHTML = '<p class="empty">還沒有人勾「有來」。</p>';
+    return;
+  }
+  const diff = r.collected - r.total;
+  box.innerHTML = `
+    <div class="summary">
+      <div class="stat"><b>${money(r.total)}</b><span>總費用（元）</span></div>
+      <div class="stat"><b>${r.rows.length}</b><span>出席人數</span></div>
+      <div class="stat"><b>${money(r.collected)}</b><span>實收合計（元）</span></div>
+    </div>
+    <table><thead><tr><th>名字</th><th style="text-align:right">要付（元）</th></tr></thead><tbody></tbody></table>
+    ${diff > 0 ? `<p class="note">因為取整數，比總費用多收 ${money(diff)} 元。</p>` : ''}
+    ${r.allNew ? '<p class="note warn">出席的全是新人，沒有社員能補差額，所以新人照一般分攤額付。</p>' : ''}`;
+  const tbody = box.querySelector('tbody');
+  r.rows.forEach(row => {
+    const tr = document.createElement('tr');
+    const td1 = document.createElement('td');
+    td1.textContent = row.name;
+    if (row.isNew) { const t = document.createElement('span'); t.className = 'tag'; t.textContent = '新人'; td1.append(t); }
+    const td2 = document.createElement('td');
+    td2.className = 'amt';
+    td2.textContent = money(row.pay);
+    tr.append(td1, td2);
+    tbody.append(tr);
+  });
+}
+
+function renderHistory() {
+  const ul = $('history');
+  ul.innerHTML = '';
+  if (state.history.length === 0) { ul.innerHTML = '<li class="empty">還沒有存過。</li>'; return; }
+  state.history.forEach((h, i) => {
+    const li = document.createElement('li');
+    const text = document.createElement('span');
+    text.textContent = `${h.date}　總費用 ${money(h.total)} 元　${h.rows.map(r => `${r.name} ${money(r.pay)}`).join('、')}`;
+    const del = document.createElement('button');
+    del.className = 'link';
+    del.textContent = '刪除';
+    del.onclick = () => { if (confirm(`刪除 ${h.date} 這週的紀錄？`)) { state.history.splice(i, 1); save(); renderHistory(); } };
+    li.append(text, del);
+    ul.append(li);
+  });
+}
+
+function update() { save(); renderMembers(); renderResult(); }
+
+['court', 'balls', 'ballPrice', 'newRate', 'date'].forEach(id => {
+  $(id).value = state[id];
+  $(id).addEventListener('input', () => { state[id] = $(id).value; save(); renderResult(); });
+});
+
+function addMember() {
+  const name = $('newName').value.trim();
+  if (!name) return;
+  if (state.members.some(m => m.name === name)) { alert('名單裡已經有這個名字了。'); return; }
+  state.members.push({ name, present: true, isNew: false });
+  $('newName').value = '';
+  update();
+}
+$('addBtn').onclick = addMember;
+$('newName').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) addMember(); });
+
+$('saveBtn').onclick = () => {
+  const r = currentResult();
+  if (r.rows.length === 0) { alert('還沒有人勾「有來」。'); return; }
+  state.history.unshift({ date: state.date || '未填日期', total: r.total, rows: r.rows });
+  save(); renderHistory();
+  alert('已存下這週。');
+};
+
+renderMembers(); renderResult(); renderHistory();
+</script>
+</body>
+</html>
